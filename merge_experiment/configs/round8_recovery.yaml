@@ -1,0 +1,9 @@
+extends: ../runs/round7-recovery/frozen_config.yaml
+name: round8-recovery
+round8_recovery: true
+round8_pair_graph_ms: 28
+round8_wait_reserve_m: 45
+strategies: [w00, w01, w10, w11]
+e2_arms: [w00, w01, w10, w11]
+seeds: [91101, 91102, 91103, 91104, 91105, 91106, 91107, 91108, 91109, 91110]
+event_seeds: [91001]

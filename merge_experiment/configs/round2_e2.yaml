@@ -1,0 +1,10 @@
+extends: ../runs/full-20261210T060450381152Z/frozen_config.yaml
+name: round2-e2
+baseline_run: full-20261210T060450381152Z
+safety_guard: true
+branch_reforecast: true
+branch_holdout: true
+branch_holdout_count: 30
+branch_holdout_seed: 31301
+proxy_policy: audited_proxy_offline
+audit_candidates: true

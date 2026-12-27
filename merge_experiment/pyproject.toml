@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=65"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "merge-exp"
+version = "0.1.0"
+description = "Reproducible SVO on-ramp merging experiments"
+requires-python = ">=3.11"
+dependencies = ["numpy", "scipy", "scikit-learn", "pandas", "matplotlib", "osqp==1.0.4", "PyYAML", "threadpoolctl>=3.5,<4"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

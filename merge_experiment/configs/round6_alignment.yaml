@@ -1,0 +1,10 @@
+extends: ../runs/round5-recovery/frozen_config.yaml
+name: round6-alignment
+round5_recovery: false
+round6_recovery: true
+round6_direct_budget_ms: 15
+strategies: [b00, b01, b10, b11]
+e2_arms: [b00, b01, b10, b11]
+round5_recovery_events: [short_ramp, natural_gap, no_yield, restart, outlet_blocked]
+event_seeds: [87001, 87002, 87003]
+seeds: [87006, 87009]

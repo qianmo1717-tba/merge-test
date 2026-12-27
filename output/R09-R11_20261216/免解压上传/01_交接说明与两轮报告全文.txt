@@ -1,0 +1,539 @@
+第九至十一轮合流实验｜免解压交接版
+
+本文件可独立阅读。第 1 部分为交接说明，附录含关键原表、两份历史报告全文和安全反例摘录。02 至 05 均为直接可读的 TXT 文件，分别补充分支明细、指令差异、历史安全记录和源码。原始交接说明另存 00_交接说明.md。
+
+本机已按 SHA-256 验证 5 个原包，逐个解压读取 4,077 个带哈希的数据条目并核对一致。重复文件按所在归档分别计数。这项检查只证明本地归档可读，不能证明对方环境能启动解压进程。
+
+补充复算发现
+1. C4 对 C5 的 5 例首选变化分别出现在 102044、102054、102057、102132、102144。102044 在 2.0 秒时 C4 首选 A–B，C5 首选 B–C。该事件实发 jerk 最大差为 0，横移启动无差异。候选首选与实际执行必须分列。
+2. 第十一轮 FULL_AP 与 TRACK_AP 共对齐 101,056 个同车控制周期，整个仿真中 14/20 对至少出现一次实发 jerk 差异，累计 2,903 个不同周期。只看 [120,720) 秒计数窗为 11/20 对、1,132 个不同周期。20 对的两来源过线数、窗内新车全程和窗末积压逐对相同。按种子配对，周期数不能作为独立样本量。
+3. R0009 反例涉及历史策略 W11，原轨迹无法完整恢复。后续重跑、构造探针、开发组和正式验收须分别标记。
+
+# 高速公路合流控制｜第九至十一轮数据交接
+
+整理日期为 2026 年 12 月 16 日。数据来自本地 merge_experiment 工程。全部结论限于合成交通仿真。本次只读取既有结果、核对哈希、提取记录和复算统计，未重新仿真。第十二轮仍暂停。
+
+## 给接手分析者的任务说明
+
+本次提供的是无需解压的纯文本副本。先阅读本文件，按需读取同目录的 02 至 05 文本。下面出现的 ZIP、路径及程序示例仅标注原始出处，读取本组文本无须执行脚本。请用实际记录核对以下四项，给出复核表、可追溯的首个差异和不能判断的事项。先区分轮次、策略、开发样本与正式样本，再做归因。仅在逐帧、原始分片或复现需要时使用补充包。
+
+| 工作 | 直接入口 | 要核查的内容 |
+|---|---|---|
+| 12 月 16 日研究资产 | runs/round9-review/report.md、runs/round10-review/report.md、configs/、tools/、src/merge_exp/ | 结合第四版已有文档，区分行为、偏好、选隙、控制、准入和安全检查。这里提供第九至十一轮工程证据，未覆盖全部早期研究资料。 |
+| 12 月 17 日偏好作用 | derived/R10_C4_C5_180.csv、derived/R10_C4_1822.csv、derived/R10_commands.csv | 从概率、候选、首选到实发 jerk、启动、完成和通过依次定位差异。 |
+| 12 月 18 日控制归因 | derived/R11_AP_pairs.csv、derived/R11_AP_commands.csv、derived/R11_vehicles.csv、derived/R11_summary.csv | 对齐工况、种子、tick 和车号，核查两臂命令及逐车服务差异，并列出六臂对照。 |
+| 12 月 19 日安全 | runs/round9-diagnosis/、runs/round10-safety/、runs/round10-physical/、runs/round10-background/、runs/round11-safety/ | 检查真实车序、前后净距、应急动作、队首交接和限流背景。区分历史记录、重放、构造探针与新做的测试。 |
+
+## 1. 第十轮的两个分母
+
+原复盘目录保存在 runs/round10-review/。event_pairs.csv 共 1,440 条配对记录，来自六类各 30 个独立事件、每事件 9 臂 C0 至 C8、8 个对照。decision_trace.csv 含候选、观测与选择。branch_paths.csv 共 9,110 行，C4 至 C8 每臂各 1,822 个组合。重复评估和不同分支不能按独立事件计数。
+
+- C4 对 C5 在 180 个事件中有 5 个首选序列不同，种子为 102044、102054、102057、102132、102144。changed_command 与 changed_launch 在该对照中均为 0。五例已单列在 derived/R10_changed_choice_5.csv。
+- 只有 C4 的 1,822 个组合全部未分化。C5、C6、C7、C8 的分化数分别为 2、1、2、3。不能把 C4 的零分化外推到所有臂。C4 相对 C3 的安全完成少 13 个属于另一个对照。
+- 事件版本为 runs/round10-event/1b4a4ef0dc3a8f/。derived/R10_commands.csv 从各臂 trace 提取，列 choice_key 是本周期选择的车对，真实横移需再看原始 shifts。02 包的 shards/每个种子一个 .json.gz，解压后为九个对象的列表。trace 字段顺序为 tick、E 里程、速度、横向位置、jerk、选择车对、执行原因、主路车辆列表。
+- 独立准入恢复没有通过，连续消融与 P3 确认未启动。verification.json 中的 pass 指复算一致性。限流组有 6/20 项涉及匝道的净距不足，关闭匝道的 50/50 个参照任务也存在主路净距不足。分别审计，不能抵扣，也不能将净距不足等同碰撞。
+
+## 2. 第十一轮开发记录
+
+runs/round11-review/ 原目录只有 initial_inventory.json 和 resolved_config.yaml，未见第十一轮完整总报告。实际连续交通数据位于 runs/round11-develop/a10794259adac1/，含两个工况、每工况 10 个种子 110101 至 110110、六臂，共 120 项。seed_metrics.csv 是逐任务指标，run_ledger.csv 给出文件名、样本数、外生输入及日志和物理记录哈希。以下汇总是本次交接复算，不能充当正式恢复或最终确认。
+
+| 臂 | 近饱和新车全程 | 匝道过线 | 主路过线 | 低需求新车全程 | 匝道过线 | 主路过线 |
+|---|---:|---:|---:|---:|---:|---:|
+| W10_A1 | 0 | 5 | 2446 | 25 | 108 | 1516 |
+| W10_AP | 0 | 5 | 2446 | 16 | 101 | 1517 |
+| TRACK_A1 | 0 | 7 | 2445 | 66 | 147 | 1518 |
+| TRACK_AF | 0 | 7 | 2445 | 65 | 148 | 1519 |
+| TRACK_AP | 0 | 7 | 2445 | 64 | 148 | 1518 |
+| FULL_AP | 0 | 7 | 2445 | 64 | 148 | 1518 |
+
+低需求按 W10_A1 → TRACK_A1 → TRACK_AF → TRACK_AP → FULL_AP 顺序，新车全程完成数增量为 +41、−1、−1、0。近饱和 FULL_AP 比 W10_A1 多 2 辆匝道过线、少 1 辆主路过线，新车全程仍为零。这组顺序对照不能单独证明 SVO 的因果收益。
+
+按共同场景、种子、tick 和队首 ID，对 FULL_AP 与 TRACK_AP 比较实发 jerk，差值绝对值大于 1e−9 记差异。20 对输入预约逐项一致，14 对至少有一次 jerk 不同，仅 4 对的全车物理记录逐行完全相同。20 对新车全程、两来源过线数与窗末积压逐种子相同。FULL_AP 的 3,095 条预测中，1,910 条让行概率与先验相差超过 1e−10。概率、命令与交通量要分别报告。
+
+### 两臂首次差异索引
+
+| 工况 | 种子 | 首次同车 jerk 不同（秒） | 不同命令周期数 | 首次物理差异（秒） |
+|---|---:|---:|---:|---:|
+| low_high | 110101 | 24.8 | 225 | 24.9 |
+| low_high | 110102 | 65.6 | 310 | 65.7 |
+| low_high | 110103 | 41.4 | 303 | 38.5 |
+| low_high | 110104 | 537.0 | 353 | 358.9 |
+| low_high | 110105 | 108.6 | 470 | 43.1 |
+| low_high | 110106 | 670.0 | 67 | 246.9 |
+| low_high | 110107 | 30.2 | 338 | 30.3 |
+| low_high | 110108 | 113.8 | 93 | 113.9 |
+| low_high | 110109 | 844.8 | 48 | 251.7 |
+| low_high | 110110 | 18.6 | 383 | 18.7 |
+| near_high | 110101 | — | 0 | 284.7 |
+| near_high | 110102 | — | 0 | — |
+| near_high | 110103 | — | 0 | — |
+| near_high | 110104 | 685.8 | 64 | 685.9 |
+| near_high | 110105 | — | 0 | — |
+| near_high | 110106 | 822.6 | 126 | 822.7 |
+| near_high | 110107 | 65.6 | 17 | 65.7 |
+| near_high | 110108 | — | 0 | 468.5 |
+| near_high | 110109 | — | 0 | — |
+| near_high | 110110 | 25.2 | 106 | 25.3 |
+
+表中空缺记为“—”。物理记录采用原文件的逐行精确比较，微小浮点差异也可触发，不能直接解释成可见驾驶差异。
+
+- derived/R11_AP_commands.csv 包括两臂全部队首控制周期，jerk_FULL 和 jerk_TRACK 为实发纵向 jerk，ms 是执行耗时。difference 按同车命令差、不同队首和单臂存在分别编码。derived/R11_AP_windows.csv 保存目标窗与执行原因。derived/R11_FULL_forecasts.csv 和 R11_FULL_evidence.csv 保存预测与实际证据。
+- derived/R11_vehicles.csv 覆盖全部 120 个任务。计数窗为 [120,720) 秒，断面为 800 米，物理步长 0.1 秒，控制周期 0.2 秒，时刻为 tick × 0.1 秒。chain5 要求 scheduled、admitted、start、merged、crossing 全部在窗内，chain 另含 head。两者都已从日志核对。AP_pairs 各 delta 指 FULL_AP 减 TRACK_AP。
+- 03 包各开发任务的 .gz 为 gzip 压缩的 JSON，decisions 依次为 tick、队首 ID、jerk、原因、是否搜索、毫秒。windows、branches、response_history、records、schedule、events 分别保留窗口、分支、环境响应、车辆记录、外生预约和安全事件。
+- 04、05 包分别含近饱和与低需求的两臂原始物理记录，每包 20 个任务，均附相应日志、元数据和账本。每个 .bin 无表头，按小端 float64 六列读取。每行依次为 tick、records 的零基索引、纵向里程 s、速度 v、加速度 a、横向坐标 d。索引与同名 .gz 的 records 对应。不要跨任务按裸行号辨认车辆。
+
+```python
+import gzip, json, numpy as np
+from pathlib import Path
+p = Path("runs/round11-develop/a10794259adac1/shards/near_high-110101-FULL_AP.gz")
+with gzip.open(p, "rt", encoding="utf-8") as stream:
+    raw = json.load(stream)
+a = np.memmap(p.with_suffix(".bin"), dtype="<f8", mode="r").reshape(-1, 6)
+vehicle_ids = np.array([r["id"] for r in raw["records"]])
+print(a[0], vehicle_ids[int(a[0, 1])])
+```
+
+## 3. 历史安全事件的边界
+
+W11 是历史策略标签。低需求 91107 的 R0009 在 284.4 秒把位于后方 20.62 米的 M0061 指定为前车，286.7 秒记录净距违规。见 runs/round9-diagnosis/historical_safety_event.json、historical_minimum_counterexample.json、safety_timeline.csv、safety_partial_state_probe.csv 及 runs/round8-recovery/shards/e3-low_high-91107-w11.json.gz。原历史记录缺完整逐步主路状态，无法确认同轨重放。292.2 秒启动的检查点来自另一条重跑路径。保留了元数据和可读复演结果，未附可执行的 pickle 文件。
+
+第十一轮安全回归有两个版本。502b712b0a25ca 的 326 项中背景未通过、限流异常 9 项，eb6d5d1fc91ac9 记录通过、限流异常 0 项。两版本都保留，按 completion.json、manifest.json 和 source/ 判别，避免混用。此结论仅适用于各自覆盖的样本。
+
+
+
+## 附录 A　5 例首选变化与两臂窗口分解
+
+
+【derived/R10_changed_choice_5.csv】
+seed,scenario,contrast,changed_pool,changed_choice,changed_order,max_jerk_difference,first_command_tick,changed_command,changed_launch,completion_delta,crossing_delta,restricted_delta,braking_delta
+102044,branch_sensitive,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102054,branch_sensitive,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102057,branch_sensitive,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102132,restart,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102144,restart,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+
+第十一轮逐对记录。warmup_jerk、window_jerk、followup_jerk 为预热、计数窗、随访的命令差异周期数。
+scene,seed,first_jerk_tick,first_jerk_s,first_physical_tick,physical_equal,same,jerk,different_head,only_FULL,only_TRACK,delta_ramp,delta_main,delta_chain5,delta_chain,delta_pending720,warmup_jerk,window_jerk,followup_jerk
+low_high,110101,248,24.8,249,False,4845,225,0,0,0,0,0,0,0,0,129,63,33
+low_high,110102,656,65.6,657,False,4757,310,0,0,0,0,0,0,0,0,107,203,0
+low_high,110103,414,41.4,385,False,4770,303,0,0,0,0,0,0,0,0,75,90,138
+low_high,110104,5370,537.0,3589,False,4740,353,0,0,0,0,0,0,0,0,0,155,198
+low_high,110105,1086,108.6,431,False,4619,470,0,0,0,0,0,0,0,0,56,167,247
+low_high,110106,6700,670.0,2469,False,4996,67,0,0,0,0,0,0,0,0,0,41,26
+low_high,110107,302,30.2,303,False,4734,338,0,0,0,0,0,0,0,0,187,144,7
+low_high,110108,1138,113.8,1139,False,4905,93,0,0,0,0,0,0,0,0,15,34,44
+low_high,110109,8448,844.8,2517,False,4892,48,0,0,0,0,0,0,0,0,0,0,48
+low_high,110110,186,18.6,187,False,4619,383,0,0,0,0,0,0,0,0,190,162,31
+near_high,110101,,,2847,False,5087,0,0,0,0,0,0,0,0,0,0,0,0
+near_high,110102,,,,True,5091,0,0,0,0,0,0,0,0,0,0,0,0
+near_high,110103,,,,True,5072,0,0,0,0,0,0,0,0,0,0,0,0
+near_high,110104,6858,685.8,6859,False,4973,64,0,0,0,0,0,0,0,0,0,64,0
+near_high,110105,,,,True,5068,0,0,0,0,0,0,0,0,0,0,0,0
+near_high,110106,8226,822.6,8227,False,4902,126,0,0,0,0,0,0,0,0,0,0,126
+near_high,110107,656,65.6,657,False,5054,17,0,0,0,0,0,0,0,0,8,9,0
+near_high,110108,,,4685,False,5088,0,0,0,0,0,0,0,0,0,0,0,0
+near_high,110109,,,,True,5074,0,0,0,0,0,0,0,0,0,0,0,0
+near_high,110110,252,25.2,253,False,4867,106,0,0,0,0,0,0,0,0,106,0,0
+
+
+【audit_of_R11/first_divergence.csv】
+task,seed,scene,command,shift,physical_tick,exact,forecasts,changed_p,first_prediction,first_pair,updates,nominal,launch,negative,dynamic
+near_high-110101,110101,near_high,,,2847.0,False,42,22,906,"['M0029', 'M0030']",33,42,1,121,0
+near_high-110102,110102,near_high,,,,True,17,4,1514,"['M0048', 'M0049']",26,17,1,50,4
+near_high-110103,110103,near_high,,,,True,27,12,290,"['M0004', 'M0005']",44,27,0,56,47
+near_high-110104,110104,near_high,6858,,6859.0,False,26,13,166,"['M0000', 'M0001']",25,26,1,85,4
+near_high-110105,110105,near_high,,,,True,30,17,368,"['M0005', 'M0006']",32,30,1,76,13
+near_high-110106,110106,near_high,8226,,8227.0,False,30,17,972,"['M0031', 'M0032']",49,30,3,56,18
+near_high-110107,110107,near_high,656,,657.0,False,41,29,424,"['M0008', 'M0009']",41,41,2,88,21
+near_high-110108,110108,near_high,,,4685.0,False,35,23,728,"['M0022', 'M0023']",30,35,1,70,28
+near_high-110109,110109,near_high,,,,True,50,30,182,"['M0000', 'M0001']",38,50,3,112,12
+near_high-110110,110110,near_high,252,,253.0,False,18,3,448,"['M0007', 'M0008']",10,18,1,48,12
+low_high-110101,110101,low_high,248,,249.0,False,291,186,278,"['R0000', 'M0002']",254,291,27,608,41
+low_high-110102,110102,low_high,656,,657.0,False,251,147,492,"['M0011', 'M0012']",245,251,20,564,28
+low_high-110103,110103,low_high,414,,385.0,False,274,169,196,"['M0000', 'M0001']",289,274,25,581,101
+low_high-110104,110104,low_high,5370,,3589.0,False,312,201,210,"['M0001', 'M0002']",344,312,32,659,59
+low_high-110105,110105,low_high,1086,,431.0,False,320,204,314,"['M0001', 'M0002']",322,320,33,667,31
+low_high-110106,110106,low_high,6700,,2469.0,False,243,155,610,"['R0000', 'M0015']",249,243,17,593,58
+low_high-110107,110107,low_high,302,,303.0,False,294,180,184,"['M0000', 'M0001']",318,294,23,624,90
+low_high-110108,110108,low_high,1138,,1139.0,False,246,155,320,"['M0003', 'M0004']",244,246,17,535,48
+low_high-110109,110109,low_high,8448,,2517.0,False,299,188,590,"['M0007', 'M0008']",313,299,30,639,74
+low_high-110110,110110,low_high,186,,187.0,False,249,155,148,"['M0000', 'M0001']",292,249,19,486,130
+
+## 附录 B　R0009 原始事件与第十轮复核
+
+
+【runs/round9-diagnosis/historical_safety_event.json】
+{"trip":{"vehicle_id":"R0009","source":"R","scheduled":184.19128521609218,"admitted":279.6,"merge_start":284.40000000000003,"merged":288.90000000000003,"crossing":315.6676873016386,"exited":319.61790086912265,"head_since":279.6,"head_window_s":9.299999999999983},"hazard":{"time":286.7,"type":"gap_violation","vehicle_ids":"M0061|R0009","ramp_related":true},"decisions":[{"episode_id":"low_high-91107","tick":2844,"ego_id":"R0009","ego_s":371.3052992217349,"ego_d":-3.5,"ego_speed":10.546058771386866,"ego_accel":-1.8405142026122476,"rear_id":"","front_id":"","rear_s":null,"rear_speed":null,"front_s":null,"candidate_id":"","executed":false,"obs_window_id":null,"p_y":null,"min_front_margin":null,"min_rear_margin":null,"delta_main_count":null,"expected_main_delay":null,"credible_mass":null,"reason":"round4_search","solve_ms":47.20580000139307,"graph_counts":{"nodes":16,"screened":2310,"tail":0,"front":86,"rear":2224,"natural":0,"conditional":0,"boundary_unknown":2,"budget_exhausted":true,"sampled_stop_unknown":0,"sampled_stop_pruned":0,"comfort_safe_exits":0,"corridor_checked":0,"corridor_conflict":0,"corridor_pending_mpc":0,"open_screened":390,"open_natural":0,"real_pairs":8,"real_paths_checked":4648,"real_corridor_empty":4648,"real_reachable_clear":0,"real_exit_rejected":0,"real_budget_exhausted":false,"real_terminated_at_s":9.600000000000001,"real_search_ms":14.905199997883756},"graph_candidates":0,"graph_shortlist":[],"next_search_tick":2856,"graph_inner_effective_ms":45.0,"score_budget_ms":170},{"episode_id":"low_high-91107","tick":2844,"ego_id":"R0009","ego_s":371.3052992217349,"ego_d":-3.5,"ego_speed":10.546058771386866,"ego_accel":-1.8405142026122476,"rear_id":"@rear_visibility","front_id":"M0061","rear_s":0.0,"rear_speed":31.0,"front_s":350.68889674691786,"candidate_id":"M0061|@rear_visibility|merge","executed":false,"obs_window_id":null,"p_y":null,"min_front_margin":2.859123035748287,"min_rear_margin":null,"delta_main_count":0,"expected_main_delay":0.0,"credible_mass":1.0,"reason":"round6_fallback_attempt","solve_ms":0.0,"posterior_mean":22.5,"posterior_entropy":6.11078790983227,"posterior_lower":1.0750000000000002,"posterior_upper":43.824999999999825,"trigger":"graph_search_cutoff","fallback_status":"execution_pending","options_scored":1,"elapsed_from_cycle_ms":50.357600004645064,"fallback_cutoff_ms":185},{"episode_id":"low_high-91107","tick":2844,"ego_id":"R0009","ego_s":371.3052992217349,"ego_d":-3.5,"ego_speed":10.546058771386866,"ego_accel":-1.8405142026122476,"rear_id":"@rear_visibility","front_id":"M0061","rear_s":0.0,"rear_speed":31.0,"front_s":350.68889674691786,"candidate_id":"M0061|@rear_visibility|approach","executed":true,"obs_window_id":null,"p_y":null,"min_front_margin":null,"min_rear_margin":null,"delta_main_count":0.0,"expected_main_delay":0.0,"credible_mass":0.0,"reason":"round4_shift","solve_ms":0.0,"posterior_mean":22.5,"posterior_entropy":6.11078790983227,"posterior_lower":1.0750000000000002,"posterior_upper":43.824999999999825,"candidate":"2844:direct_backup","launch_low_s":0,"launch_high_s":0,"lateral_low_s":0,"lateral_high_s":0,"lateral_duration_s":4.5,"align_position_m":371.3052992217349,"align_speed_mps":10.546058771386866,"graph_prefix":[],"graph_exit":[],"required_response":"K","graph_margins":[2.859123035748287,null,155.75222217838387],"expires_at":284.40000000000003,"comfort_stop_margin_m":null,"comfort_stop_status":null,"observed_align_position_m":371.3052992217349,"observed_align_speed_mps":10.546058771386866,"jerk_executed":-1.705908309315749,"main_delta_count":0,"main_delta_delay":0.0},{"episode_id":"low_high-91107","tick":2866,"ego_id":"R0009","ego_s":390.3758966318939,"ego_d":-1.8228926647360661,"ego_speed":6.589329005335475,"ego_accel":-3.0,"rear_id":"@rear_visibility","front_id":"M0061","rear_s":0.0,"rear_speed":31.0,"front_s":350.68889674691786,"candidate_id":"M0061|@rear_visibility|merge","executed":true,"obs_window_id":null,"p_y":null,"min_front_margin":null,"min_rear_margin":null,"delta_main_count":0,"expected_main_delay":0.0,"credible_mass":0.0,"reason":"guard_no_safe_action","solve_ms":0.0,"posterior_mean":22.5,"posterior_entropy":6.11078790983227,"posterior_lower":1.0750000000000002,"posterior_upper":43.824999999999825,"guard_reason":"target_lane_margin","emergency_reason":"target_lane_margin","feasibility":"lost_feasibility","minimum_front_margin":-1.3632299189914603,"minimum_rear_margin":null,"tail_margin":156.58017046733903}],"source":{"status":"success","sha256":"393ed6180da7374185545e8fe5f008bf1ba2be894bf8fa3db9a4b6b01118bc4d","arrival_sha256":"1b8531b6d2b331fb09c3b8b28afeb4144423f526bc512038e291d5fba2fe228d","input_hash":"3a7ea0f6519140fe358b225c4f091facc5b4d67f2ee50f655c0e1c8fee408eca","model_hash":"ecc8b6fb979545a37c74e366aa2099be6c9aa0bc1433e606886d29a7497a4c6d","path":"shards/e3-low_high-91107-w11.json.gz","elapsed_s":40.29422129999875,"archive_donor":null}}
+
+
+【runs/round10-review/verification.json】
+{"status":"pass","files":618,"event_pairs":1440,"traffic":238,"updates":36000,"fault_tasks":212,"differences":0,"independent_gate":{"recovered":false,"recorded_safety":true,"scenes":{"near_high":{"ap":0,"a1":0,"ramp_delta":0,"chain_delta":0,"relay_seeds":0,"head_pairs":4,"median":0.0,"passed":false},"low_high":{"ap":8,"a1":8,"ramp_delta":-11,"chain_delta":-11,"relay_seeds":10,"head_pairs":10,"median":2.0300000000000047,"passed":false}}},"expanded_safety":{"version":"3f8e8a145831e8","replayed":140,"extended":20,"wrong_order_steps":0,"ramp_deficit_runs":6,"background_deficit_runs":140},"background":{"version":"6b052329500233","controls":50,"with_reference_deficit":50,"reference_collision":0,"deficit_increase":11,"deficit_decrease":5,"observed_collision":0},"limits":["historical_exact_replay unknown","partial finite-prefix recourse","no matched distinct micro choices","continuous and confirm gated by D1","whole-network clearance failed"],"versions":{"audit":"8138a17d96033f","smoke":"aaeeb3aabb4aca","data":"47a703b5dbceda","a":"760fbad1f894be","b":"31cc55af7733cc","safety":"ebaae4e1348278","capacity":"aaf2f68d47f5a0","windows":"d48f1787369f0c","event":"1b4a4ef0dc3a8f","regression":"e6151c3556dc86","admission":"e8af4440cca492","pressure":"6a85c8e4b387d0","micro":"1d73c7cec36687","physical":"3f8e8a145831e8","budget":"e4c1805d398896","background":"6b052329500233"}}
+
+## 附录 C　历史报告全文
+
+
+【runs/round9-review/report.md】
+# 高速公路匝道汇入控制第九轮实验报告
+
+保留 A1 单车准入、W10 实车对、0.1 秒物理步、0.2 秒控制周期和 200 毫秒截止。计数窗为 [120,720) 秒，双路持续到车至 1020 秒。全路段当前占用为主口径，局部感知与关闭墙钟单列。
+
+## R9-0 基准与安全
+
+40 项单元测试和 14 项数值核查通过。核验第八轮 80 个正式分片、20 组共享到车与 10 个已保存微观配对。近饱和每臂窗内新预约 661 辆，入网均为零。W10/W11 分别有 13/22 辆窗内过线，预约均早于 120 秒。
+
+历史 W11 低需求种子 91107 的 R0009 于 284.4 秒开始直接备选横移。当时 M0061 在自车后方 20.62 米，但候选以它为指定前车，后界为虚拟车。286.6 秒守卫的前向净距预测余量为 −1.36 米，未找到可靠动作。286.7 秒记录与 M0061 的实际净距违规。历史分片未保存逐步主路状态，前车制动和次序何时变化仍待验证。
+
+用冻结源码、模型和完整原到车重跑，R0009 改在 292.2 秒沿另一条实车对路径安全启动。固定该重跑检查点后复现同一路径。按历史已知位置和自车初态做了 15 个前车速度与加速度敏感性探针。原执行筛查返回 8 个候选命令，加入针对指定前车仍在后方且后界虚拟的启动筛查后返回 0 个。探针检验了启动筛查覆盖范围，尚未验证历史横移中的安全续行。
+
+原 W10 和启动筛查各重跑 30 个短匝道任务，各 22 个初始可行案例四项安全计数均为零。过期候选、截止回退和交接控制检查通过。重放复现了原自然 K 安全汇入以及 QP 有解但后向净距扫掠失败的反例。另 8 个短匝道案例按原分层保留。共同安全修复尚未冻结。
+
+[净距重放](../round9-diagnosis/safety_replay.csv) · [逐步轨迹](../round9-diagnosis/safety_timeline.csv) · [逐步守卫](../round9-diagnosis/safety_guard_actions.csv) · [预测走廊](../round9-diagnosis/safety_predicted_corridor.csv) · [自然 K 与扫掠回归](../round9-diagnosis/guarded_exemplar_regression.csv) · [安全闸门](../round9-diagnosis/gate_safety.json)
+
+## R9-1 次车再阻塞
+
+历史近饱和 91105 的 R0006 在 529.2 秒汇入，R0007 同时入网，此后经过 475 次搜索、3 次批准和 12 次横移拒绝，到 1020 秒仍未启动横移，R0008 仍在等待。
+
+13 个 W10 开发任务保存 635 个检查点。近饱和 44 条已等待次车接力中，35 条随后由 E2 安全汇入并释放已等待的 E3，来自 8 个种子。20 条的两次放行均在正式窗内。E2 汇入有 9 条右删失，完成者的相邻汇入间隔中位数为 71.2 秒。
+
+同状态比较固定前缀和外生到车，回放 30 秒。H 清除自车承诺、观察与搜索时钟。V 扩大当期实际车对可达速度采样。第一组包含次车入网后的后续周期和低速样本，第二组严格对齐入网后的首个有效控制周期。
+
+### 入网后及低速采样
+
+| 机制 | 状态 | 当期图搜索 | 安全完成 E2 汇入 | 已等待 E3 入网 | 较参考新增 E2 安全汇入 |
+|---|---:|---:|---:|---:|---:|
+| reference | 15 | 1 | 4 | 3 | 0 |
+| offline_budget_only | 15 | 1 | 4 | 3 | 0 |
+| handoff_clear | 15 | 15 | 5 | 4 | 1 |
+| reachable_speed_grid | 15 | 1 | 4 | 4 | 0 |
+| local_only | 15 | 1 | 4 | 3 | 0 |
+| immediate_direct_only | 15 | 0 | 4 | 3 | 0 |
+
+### 严格首个有效控制周期
+
+| 机制 | 状态 | 当期图搜索 | 安全完成 E2 汇入 | 已等待 E3 入网 | 较参考新增 E2 安全汇入 |
+|---|---:|---:|---:|---:|---:|
+| reference | 12 | 12 | 3 | 2 | 0 |
+| handoff_clear | 12 | 12 | 3 | 2 | 0 |
+| reachable_speed_grid | 12 | 12 | 3 | 2 | 0 |
+| handoff_and_speed_grid | 12 | 12 | 3 | 2 | 0 |
+| offline_budget_only | 12 | 12 | 3 | 2 | 0 |
+
+这批定向反事实用于诊断。扩大当期可达速度采样尚未成为连续恢复策略。位置带冲突、执行守卫和有限搜索未返回候选的记录单列。
+
+[逐车接力](../round9-diagnosis/successive_release_trace.csv) · [首周期对照](../round9-diagnosis/handoff_counterfactual_entry_exact.csv) · [候选失败层](../round9-diagnosis/candidate_failures_entry_exact.csv) · [相邻间隔图](../round9-diagnosis/figures/successor_intervals.png) · [预约积压图](../round9-diagnosis/figures/appointment_backlog.png)
+
+## R9-2 独立恢复
+
+开发 W10 的近饱和 10 个种子合计窗内新预约 678 辆，窗内实际入网 0 辆，全链路 0 辆。全窗匝道过线 31 辆，窗前预约占 31 辆。等待队列从 120 秒合计 91 辆增至 720 秒合计 740 辆。三个低需求开发种子的窗内全链路共 65 辆。
+
+共同安全修复尚未通过回归，正式 T00/T10/T01/T11 未启动。独立恢复种子 93101–93110 已查重并保持预留。
+
+## R9-3 微观等服务
+
+登记 30 个微观任务。独立留出 20 个，3 个提名至少两条路径，1 个有至少两条安全执行，1 个实际完成等服务。两个在线排序均实现等服务的任务为 0 个。
+
+事后按共同完成服务匹配的单个留出配对，同批主路延误差为 -0.018 秒/车。样本不足以估计区间，连续等服务未启动。
+
+[服务登记](../round9-equal-service/service_registration.json) · [候选与执行漏斗](../round9-equal-service/service_eligibility_funnel.csv) · [等服务配对](../round9-equal-service/same_service_pairs.csv)
+
+## R9-4 和 R9-5
+
+交互增量和相对 P3 的联合确认均未启动。第九轮尚无 SVO、GMM/CVAE、分支 MPC 的正式结论。
+
+[运行清单和哈希](run_ledger.csv) · [复算状态](gate_verification.json) · [独立恢复状态](gate_recovery.json)
+
+## 已执行入口
+
+    .\run.ps1 -m pytest -q
+    .\run.ps1 -m merge_exp.cli verify-case
+    .\run.ps1 tools/round9_audit.py
+    .\run.ps1 tools/round9_safety_replay.py
+    .\run.ps1 tools/round9_guard_regression.py --workers 2
+    .\run.ps1 tools/round9_capture.py
+    .\run.ps1 tools/round9_counterfactual.py --workers 2
+    .\run.ps1 tools/round9_counterfactual.py --entry-exact --workers 2
+    .\run.ps1 tools/round9_equal_service.py --workers 2
+    .\run.ps1 tools/round9_review.py
+
+
+【runs/round10-review/report.md】
+# 高速公路匝道汇入控制第十轮实验报告
+
+## 独立恢复未通过
+
+本轮使用本地合成仿真。主路自主跟驰，匝道只允许队首横移。保持 300–550 米匝道、800 米断面、900 米出口，双路持续预约至 1020 秒。计数窗 [120,720) 秒，随访 300 秒。主组使用全路段当前占用。物理步 0.1 秒，整周期 0.2 秒，截止 200 毫秒。
+
+近饱和的窗内新预约全链路种子为 AP 0/10、A1 0/10。AP 减 A1 的匝道过线合计差 +0 辆，新预约全链路差 +0 辆。队首 300 秒限制占用有 4/10 个可配对种子。AP 有 0 个种子出现两次安全汇入并交给已等待第三车。
+
+低需求的窗内新预约全链路种子为 AP 8/10、A1 8/10。AP 减 A1 的匝道过线合计差 -11 辆，新预约全链路差 -11 辆。队首 300 秒限制占用有 10/10 个可配对种子。AP 有 10 个种子出现两次安全汇入并交给已等待第三车。
+
+近饱和 697 辆窗内新预约车中，AP 让 72 辆入网，A1 为 0。AP 网外少 187 辆，网内多 187 辆，窗末合计仍为 823 辆。两组过线各 5 辆，均为旧预约。主要效果是排队位置转移。AP 与 AF 的新增全链路、过线、总积压、总等待面积均相同。低需求 AP 的新增全链路从 A1 的 59 辆降至 48 辆，未达到持平要求。
+
+安全结论限于已回归路径。主路原有车对出现净距不足。下游受限时，扩展跟踪还发现汇入完成后与匝道来源车辆相关的净距不足。详见 S 节。
+
+[完整登记](registry.json) · [运行清单](run_ledger.csv) · [阶段判定](gates.json) · [复算](verification.json)
+
+## 执行范围与复算
+
+| 阶段 | 单位 | 计划 | 完成 | 跳过 | 状态 |
+|---|---|---|---|---|---|
+| audit | 历史分片 | 13 | 13 | 0 | [已核验](../round10-audit/8138a17d96033f/completion.json) |
+| smoke | 冒烟批次 | 1 | 1 | 0 | [已核验](../round10-smoke/aaeeb3aabb4aca/completion.json) |
+| data | 训练、验证和两套留出 | 4 | 4 | 0 | [已核验](../round10-data/47a703b5dbceda/completion.json) |
+| a | 驾驶员响应 | 6000 | 6000 | 0 | [已核验](../round10-a/760fbad1f894be/completion.json) |
+| b | 同批预测事件 | 6000 | 6000 | 0 | [已核验](../round10-b/31cc55af7733cc/completion.json) |
+| safety | 短匝道及控制场景 | 36 | 36 | 0 | [已核验](../round10-safety/ebaae4e1348278/completion.json) |
+| capacity | 开发及需求扫描 | 98 | 98 | 0 | [已核验](../round10-capacity/aaf2f68d47f5a0/completion.json) |
+| windows | 动态回放种子 | 10 | 10 | 0 | [已核验](../round10-windows/d48f1787369f0c/completion.json) |
+| regression | 多车分片复核 | 98 | 98 | 0 | [已核验](../round10-regression/e6151c3556dc86/completion.json) |
+| event | 隔离事件臂 | 1620 | 1620 | 0 | [已核验](../round10-event/1b4a4ef0dc3a8f/completion.json) |
+| admission | 独立准入 | 80 | 80 | 0 | [已核验](../round10-admission/e8af4440cca492/completion.json) |
+| pressure | 压力组 | 60 | 60 | 0 | [已核验](../round10-pressure/6a85c8e4b387d0/completion.json) |
+| micro | 等服务任务 | 60 | 60 | 0 | [已核验](../round10-micro/1d73c7cec36687/completion.json) |
+| continuous | 连续消融 | 120 | 0 | 120 | 独立恢复未通过 |
+| confirm | P3 配对臂 | 60 | 0 | 60 | 独立恢复未通过 |
+| physical | 复演正式与压力分片 | 140 | 140 | 0 | [已核验](../round10-physical/3f8e8a145831e8/completion.json) |
+| budget | 非批量条件预测调用 | 18000 | 18000 | 0 | [已核验](../round10-budget/e4c1805d398896/completion.json) |
+| background | 关闭匝道对照 | 50 | 50 | 0 | [已核验](../round10-background/6b052329500233/completion.json) |
+
+[任务核对](task_status.csv)按阶段列出分母，失败的旧版本保留在日志中。正式准入按受限 W10×AP 对受限 W10×A1 冻结，C 的探索结果不用于重选独立组。
+
+表中各行使用各自分母。A/B 使用同一批事件，开发扫描的 400 档复用 6 个开发任务。最终原始分片清单 618 项，后验更新复算 36000 条。早期运行失败及续跑见[错误日志](failures.log)。
+
+第九轮近饱和 10 个种子窗初外部等待 91 辆，窗内新预约 678 辆，入网 29 辆，窗末等待 740 辆。过线 31 辆均为窗前预约。至 1020 秒，该新增批次入网 3 辆，汇入和过线各 2 辆。44 条接力中 35 条完成，完成者间隔中位数 71.2 秒，9 条右删失。第三轮 A2 的 P0/P1 过线差区间均跨零。第四轮 CVAE−GMM 独立生成器 NLL 差为 −0.00131 [−0.01071, 0.00851]。
+
+旧积压图将 warmup 与 pre_window 混用，本轮按预约时间重新分组。分钟边界在上一物理步之后预约、尚未进入仿真队列的车辆列入 pending_tick。先前分片的物理输入和控制代码核验后复用，重算汇总。
+
+[第九轮更正图](../round10-audit/8138a17d96033f/figures/corrected_backlog.png) · [分批积压](../round10-audit/8138a17d96033f/corrected_backlog.csv)
+
+## A 与 B　偏好和轨迹预测
+
+训练 6,000 个合成事件、验证 1,500 个，两个留出各 600 名驾驶员，每人 5 个事件。各初始化先按事件平均，再按驾驶员配对重抽样 10,000 次。主网格为 1°，另存 0.5° 和 0.1° 结果。K/Y 共同使用二次基、条件内 64 条样本和一秒速度差密度。独立生成器对时距、制动幅度、延迟、噪声和偏好响应关系做了改变。
+
+| 生成器 | 在线−冻结 Brier | 在线−Logit Brier | CVAE−GMM NLL |
+|---|---|---|---|
+| same | -0.000013 [-0.000071, +0.000041] | -0.013440 [-0.017435, -0.009439] | -0.021958 [-0.029576, -0.014462] |
+| independent | +0.000003 [-0.000024, +0.000029] | -0.017704 [-0.021513, -0.013976] | -0.018281 [-0.026854, -0.010114] |
+
+独立生成器的 GMM 按同一驾驶员的交互次序汇总。让行概率在每次观测前计算，角度误差、95% 后验覆盖和区间宽度在更新后计算。每名驾驶员有 5 个完整观测，首次决策使用群体先验。
+
+| 观测次序 | 驾驶员数 | 在线 Brier | 在线−冻结 | 动作对数损失 | 角度绝对误差 ° | 真角覆盖 | 宽度 ° |
+|---|---|---|---|---|---|---|---|
+| 1 | 600 | 0.182059 | +0.000000 | 0.51093 | 11.07 | 94.83% | 42.74 |
+| 2 | 600 | 0.174076 | +0.000020 | 0.49226 | 11.09 | 95.00% | 42.73 |
+| 3 | 600 | 0.172719 | +0.000005 | 0.48989 | 11.08 | 95.00% | 42.72 |
+| 4 | 600 | 0.177763 | +0.000045 | 0.50201 | 11.11 | 95.00% | 42.70 |
+| 5 | 600 | 0.161345 | -0.000055 | 0.46599 | 11.09 | 95.00% | 42.69 |
+
+[逐事件动作评分](../round10-a/760fbad1f894be/action_scores.csv) · [按初态和观测分层](../round10-a/760fbad1f894be/by_observation.csv)
+
+| 独立生成器 | 一秒 NLL | ADE 米 | FDE 米 | 覆盖率 | 区间宽度 米 | 无效质量 | 推理 ms |
+|---|---|---|---|---|---|---|---|
+| cvae | -0.05445 | 0.38348 | 1.03987 | 0.94354 | 1.88792 | 0.00205 | 0.79863 |
+| gaussian | -0.03223 | 0.38376 | 1.04038 | 0.94095 | 1.92750 | 0.00188 | 0.93311 |
+| gmm | -0.03617 | 0.38754 | 1.04990 | 0.93986 | 1.89068 | 0.00178 | 1.16278 |
+
+补充单事件等时诊断覆盖独立组 3,000 个事件 × 3 次初始化。GMM、CVAE 的单次 K/Y 双条件耗时中位数分别为 0.774、0.800 毫秒。200 毫秒下各超时 0、0 次。另取 2 毫秒做敏感性检查，各超时 562、564 次。逾时以共同高斯密度补计，2 毫秒下 NLL 配对差为 -0.017882 [-0.025825, -0.010127]。此项仅覆盖预测与采样，未计入规划，额外预算不参与模型选择。
+
+[逐次推理](../round10-budget/e4c1805d398896/unbatched.csv) · [诊断口径](../round10-budget/e4c1805d398896/protocol.json)
+
+在线后验相对冻结先验的独立留出 Brier 差区间跨零。CVAE 的动作内密度和位置误差在该生成器上较低，物理无效权重略高。计时含批量条件推理和单事件评价，不能直接外推车端时延。弱交互段另拟合了 IDM 作为核查，预测使用两模型共同的原名义 IDM。合成真角仅作诊断，实测轨迹和外部仿真待验证。
+
+[数据登记](../round10-data/47a703b5dbceda/dataset_manifest.json) · [模型和初始化](../round10-data/47a703b5dbceda/model_manifest.json) · [预测器交叉对照](../round10-a/760fbad1f894be/predictor_factorial.csv) · [逐车后验](../round10-a/760fbad1f894be/posterior_trace.csv)
+
+![偏好校准](figures/calibration.png)
+
+![预测覆盖](figures/coverage.png)
+
+## S　安全范围
+
+历史 W11 的 R0009 在 284.4 秒将仍处于后方 20.62 米的 M0061 指定为前车，后界为虚拟车。286.6 秒守卫报告无可靠动作，286.7 秒发生净距违规。缺失的历史完整状态使同轨重放保持 unknown。
+
+新控制器只允许已形成正确顺序的相邻实体车对进入横移，所有启动经过受限 MPC 和 0.1 秒扫掠，续行重算并复核缓存。该限制会舍弃无实体前后界和等待换序的立即启动机会。原直接备选未接入。60 个重建探针在启动前拒绝，22 个初始可行短匝道和 6 个受控场景通过队首回归。另 7 个初始不可行与 1 个未定样本保留分层。多车核查覆盖开发分片的跟驰、交接和车序。
+
+[队首回归](../round10-safety/ebaae4e1348278/gate_safety.json) · [物理步轨迹](../round10-safety/ebaae4e1348278/safety_timeline.csv) · [多车回归](../round10-regression/e6151c3556dc86/gate_safety.json) · [异常记录](safety_audit.csv)
+
+### 汇入后的跟驰和主路背景风险
+
+用保存的队首命令和相同预约重放物理过程，逐 ID 核对入网、接管、横移、完成、过线、出口和留存轨迹。按 0.1 秒重新检查横移期间的车序和主路相邻车辆。M–M 指两辆主路来源车。R 相关指至少一辆来自匝道。每对车每步各计一次，连续不足可能来自同一事件。
+
+| 工况 | 任务 | 横移核查步 | 错序步 | R 相关净距不足任务 | M–M 净距不足任务 | M–M 不足步 |
+|---|---|---|---|---|---|---|
+| limited | 20 | 330 | 0 | 6 | 20 | 164780 |
+| local | 20 | 0 | 0 | 0 | 20 | 16626 |
+| long | 20 | 810 | 0 | 0 | 20 | 23700 |
+| low_high | 40 | 20202 | 0 | 0 | 40 | 2168 |
+| near_high | 40 | 1200 | 0 | 0 | 40 | 35160 |
+
+下游限流 1,200 辆/小时的压力组中，106002、106005、106010 三个种子的 A1 和 AP 均出现汇入后的净距不足，共 6/20 个任务、307 个车对步，最小安全余量 −0.844 米。106002 在 250.2 秒首次出现 M0081 跟随 R0000 的净距不足。原计数在完成横移后结束匝道身份跟踪，漏掉了这类风险。此压力条件未通过扩展安全检查。独立准入组 80 个任务的 R 相关不足为零。
+
+关闭匝道并保持主路预约与出口供给后，50/50 个参照任务也有 M–M 净距不足。与对应参照相比，140 个含匝道任务中有 11 个不足步数增加，5 个减少。主路来源车对碰撞步数在关闭匝道和原任务中分别为 0、0。主路模型本身存在背景风险。净距违规与物理碰撞按不同条件计数。
+
+[关闭匝道对照](../round10-background/6b052329500233/background.csv) · [逐任务净距与车序](all_neighbors.csv)
+
+## C　隔离单事件
+
+每臂 180 个事件，六种初态各 30 个。C0 为受限实车对参照。C1/C2 分别用冻结及在线后验后置评分，C3 使用在线前置排序，C4 加入分支，C5 冻结先验，C6/C7 切换 CVAE，C8 改用旧主路规则。隔离样本含短余量初始风险，分母保留全部任务。
+
+| 臂 | 概率改变 | 安全汇入 | 过线 | 有安全异常 | 更新数 | 超时 |
+|---|---|---|---|---|---|---|
+| C0 | 0 | 52 | 52 | 8 | 0 | 0 |
+| C1 | 0 | 64 | 64 | 8 | 0 | 0 |
+| C2 | 90 | 64 | 64 | 8 | 285 | 0 |
+| C3 | 90 | 64 | 64 | 8 | 285 | 0 |
+| C4 | 97 | 51 | 51 | 8 | 322 | 0 |
+| C5 | 0 | 51 | 51 | 8 | 0 | 0 |
+| C6 | 97 | 51 | 51 | 8 | 322 | 0 |
+| C7 | 0 | 51 | 51 | 8 | 0 | 0 |
+| C8 | 94 | 56 | 56 | 8 | 288 | 0 |
+
+安全异常全部来自短匝道的 8 个共同初态，共 72 个任务。以同一采样紧急停车模型查初始退出条件，72 个任务无法在末端前停稳。该分类不证明所有替代轨迹均不可行。异常留在分母中，C 仅作探索性对照。
+
+| 配对 | 候选池变 | 首选序列变 | 实际命令变 | 横移启动变 | 安全完成差 |
+|---|---|---|---|---|---|
+| C2-C1 | 0 | 1 | 9 | 0 | 0 |
+| C3-C2 | 12 | 4 | 4 | 0 | 0 |
+| C4-C3 | 26 | 110 | 136 | 14 | -13 |
+| C4-C5 | 0 | 5 | 0 | 0 | 0 |
+| C4-C8 | 39 | 73 | 68 | 5 | -5 |
+| C6-C4 | 0 | 4 | 0 | 0 | 0 |
+| C6-C7 | 0 | 3 | 0 | 0 | 0 |
+| C7-C5 | 0 | 0 | 0 | 0 | 0 |
+
+实际命令按共同跟踪时段内首个不同 jerk 计，启动变化包括车对或启动时刻不同。未发现可归因于在线偏好的稳定通行增益。隔离实现按一秒非重叠证据窗更新前缀，前四秒评估交互，此后采用受限确定性策略。每 0.2 秒重算可执行动作。机会分配和分支采用有限前缀、两种名义响应与局部延迟近似，故 C 组结果限于该实现。C4 相对 C5 有 5 个事件改变首选序列，C6 相对 C4 有 4 个，但这些变化均未改变横移启动。C4 相对 C3 改变了 14 个事件的启动结果，安全完成少 13 个。
+
+[分歧配对](event_pairs.csv) · [决策轨迹](decision_trace.csv) · [机会与兑现](window_funnel.csv)
+
+![机会与执行](figures/funnel.png)
+
+![实际交互轨迹](figures/branch.png)
+
+### 观测后是否给出不同动作
+
+每行统计车对与加速度前缀的组合，同一事件可重复决策。若至少两个权重达到 10⁻¹² 的有效观测档给出不同建议，计一次分支动作分化。实测档要求选中后一秒仍可取得对应车辆的证据。
+
+| 臂 | 已评分组合 | 选中 | 有实测档 | 分化组合 | 选中且分化 |
+|---|---|---|---|---|---|
+| C4 | 1822 | 469 | 322 | 0 | 0 |
+| C5 | 1822 | 469 | 322 | 2 | 2 |
+| C6 | 1822 | 469 | 322 | 1 | 1 |
+| C7 | 1822 | 469 | 322 | 2 | 2 |
+| C8 | 1822 | 451 | 288 | 3 | 3 |
+
+C4 的 1,822 个组合均未出现分支动作分化。其余四臂共 8 个组合发生分化，实际观测均落在低档，建议均为保持。图中 102031 在 0 秒首选 A–B，C4 的三档权重为 0.184、0.161、0.655，均建议延迟。1 秒时取得 B 的中档证据后，C4 滚动重选 B–C，C3 仍选 A–B。两臂均未启动横移。
+
+C4 相对 C3 的安全完成率差为 -7.22 个百分点，95% 配对区间 [-11.11, -3.89]。该差值反映前瞻评分和滚动选择的综合变化，无法归因于按观测分档执行不同动作。C4 对 C5、C6 对 C4 的实际命令均无差异。C2 对 C1 有 9 对超过 10⁻⁷ m/s³ 的命令差异，最大绝对差为 0.002102 m/s³，横移启动与过线均无变化。
+
+[分支权重、首选与实测证据](branch_paths.csv)
+
+## D0　供给和机会损失
+
+按首次拒绝原因，启动时指定的实体车对次序或相邻关系未成立 134 条，位置带为空 1 条，动态求解失败 3 条。分母含重复目标和不同搜索方法。W10 常规启动网格按 3 个控制周期即 0.6 秒取点，加密组为 0.2 秒，受限横移时长为 3 秒。这里的限时组只考察 W10 网格的 28 毫秒子预算，不含连续控制器的外层预筛。
+
+主工况没有显式下游接收上限，硬上界未知。10 个开发种子的 54 个状态产生 218 条提名记录，80 条动态回放安全汇入。以车对、相同离散启动时刻、对齐速度差 ≤1 m/s 匹配后，可执行唯一机会 5 个，限时命中 5 个。0.5 和 2 m/s 的结果见复算表。样本有限，命中率不能解释为整段道路容量。
+
+[动态回放](../round10-windows/d48f1787369f0c/candidate_replay.csv) · [有限搜索与位置带](../round10-windows/d48f1787369f0c/search_audit.csv) · [四档需求扫描](../round10-capacity/aaf2f68d47f5a0/demand_scan.csv)
+
+| 匝道需求 辆/h | 臂 | 预约 | 实际入网 | 汇入 | 过线 | 窗末未汇入 |
+|---|---|---|---|---|---|---|
+| 100 | A1 | 57 | 2 | 2 | 3 | 64 |
+| 100 | AP | 57 | 49 | 2 | 3 | 64 |
+| 200 | A1 | 105 | 3 | 3 | 4 | 120 |
+| 200 | AP | 105 | 41 | 2 | 3 | 121 |
+| 300 | A1 | 147 | 2 | 2 | 2 | 178 |
+| 300 | AP | 147 | 24 | 2 | 2 | 178 |
+| 400 | A1 | 185 | 2 | 2 | 2 | 231 |
+| 400 | AP | 185 | 14 | 2 | 2 | 231 |
+
+各档均为 3 个开发种子合计，主路需求固定为 1,450 辆/小时。
+
+## D1　多车准入与预调速
+
+四臂使用同一受限 W10 队首控制器。A1 只准一辆在网，A2 最多两辆，AF 按实际空间容纳多车，AP 在 AF 基础上给后车预调速。横移中以剩余时长估计释放时间，否则按剩余里程与车速估算并限制在 3–9 秒，后续每个车位加 3 秒。该实现用单一预计时刻近似释放区间。
+
+预约、入网、启动、完成汇入和过线五个时刻全部落在 [120,720) 秒才计入新全链路。独立组固定 103001–103010。两工况各需至少 5/10 个种子完成新全链路。近饱和还要求过线与新全链路总数均提高、队首占用配对中位差小于零，至少两个种子完成两车汇入后第三车接管，其中至少一条链能验证自然保持跟驰 K。低需求 A1 已达 5/10，故 AP 两项总数均需持平或提高。安全要求另见 S 节。
+
+### 开发组
+
+下表为每臂 10 个种子的合计。队列为 720 秒边界，面积单位为辆·秒。
+
+| 工况 | 臂 | 新预约入网 | 新全链路 | 过线 | 网外 | 合计未汇入 | 等待面积 | 急刹步 | 原安全计数 |
+|---|---|---|---|---|---|---|---|---|---|
+| low_high | A1 | 65 | 50 | 130 | 347 | 357 | 131103 | 0 | 0 |
+| low_high | A2 | 53 | 31 | 111 | 359 | 379 | 140195 | 563 | 0 |
+| low_high | AF | 258 | 25 | 105 | 154 | 387 | 142849 | 2140 | 0 |
+| low_high | AP | 262 | 31 | 111 | 150 | 381 | 140459 | 1259 | 0 |
+| near_high | A1 | 0 | 0 | 6 | 780 | 790 | 280322 | 0 | 0 |
+| near_high | A2 | 0 | 0 | 7 | 769 | 789 | 280286 | 91 | 0 |
+| near_high | AF | 55 | 0 | 7 | 601 | 789 | 280286 | 916 | 0 |
+| near_high | AP | 55 | 0 | 7 | 601 | 789 | 280286 | 593 | 0 |
+
+### 独立组
+
+下表为每臂 10 个种子的合计。队列为 720 秒边界，面积单位为辆·秒。
+
+| 工况 | 臂 | 新预约入网 | 新全链路 | 过线 | 网外 | 合计未汇入 | 等待面积 | 急刹步 | 原安全计数 |
+|---|---|---|---|---|---|---|---|---|---|
+| low_high | A1 | 70 | 59 | 110 | 351 | 361 | 124096 | 0 | 0 |
+| low_high | A2 | 73 | 53 | 102 | 346 | 366 | 124945 | 515 | 0 |
+| low_high | AF | 276 | 42 | 95 | 143 | 375 | 127317 | 1725 | 0 |
+| low_high | AP | 279 | 48 | 99 | 140 | 370 | 124285 | 880 | 0 |
+| near_high | A1 | 0 | 0 | 5 | 813 | 823 | 289036 | 0 | 0 |
+| near_high | A2 | 0 | 0 | 5 | 803 | 823 | 288871 | 108 | 0 |
+| near_high | AF | 72 | 0 | 5 | 626 | 823 | 288871 | 967 | 0 |
+| near_high | AP | 72 | 0 | 5 | 626 | 823 | 288871 | 577 | 0 |
+
+| 近饱和配对 | 过线差 辆 | 总积压差 辆 | 等待面积差 辆·秒 | 主路时间差 秒/车 |
+|---|---|---|---|---|
+| AF-A1 | +0.000 [-0.300, +0.300] | +0.000 [-0.300, +0.300] | -16.460 [-126.060, +76.680] | -0.008 [-0.053, +0.028] |
+| AF-A2 | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] |
+| AP-AF | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | +0.000 [+0.000, +0.000] | -0.000 [-0.000, +0.000] |
+| AP-A1 | +0.000 [-0.300, +0.300] | +0.000 [-0.300, +0.300] | -16.460 [-126.060, +76.680] | -0.008 [-0.053, +0.028] |
+
+独立近饱和 AP 的 663 次启动复核中，457 次位置带为空，106 次车序或相邻关系不满足，90 次动态求解失败，10 次启动成功。计数覆盖整个仿真，D0 固定状态提名另计。AP 后车实际变速 23,900 个物理步。AP、A1 窗内主路通过数均为 2,446 辆。队首占用可配对的 4 个种子中位差为 0 秒，6 个缺对，未达到改善标准。至 1,020 秒两臂仍无窗内新预约车过线。
+
+低需求 AP 相对 A1 的同批主路行程时间配对差为 +0.152 [+0.078, +0.207] 秒/辆（均差及 95% 区间），队首占用的 10 个配对种子中位差为 +2.03 秒。
+
+表内安全计数为原控制器口径，全车道复演另见 S 节。[分段等待、删失及接管](service_intervals.csv)
+
+网外等待减少需结合网内存量、总等待面积和新增预约全链路共同判断。未发生新接管的种子保留缺失，不能作为队首占用改善。后续车的急制动按物理步计，区别于碰撞、越界、净距和未校验首步。
+
+![准入与累计汇入](figures/queues.png)
+
+![主路与流量](figures/admission_effects.png)
+
+### 压力组
+
+主窗保持 600 秒，长窗延至 1200 秒，局部感知和下游供给 1200 辆/小时分别单列。
+
+| 组 | 臂 | 主窗过线 | 主窗全链路 | 720 秒后过线 | 原安全计数 |
+|---|---|---|---|---|---|
+| limited | A1 | 6 | 0 | 0 | 0 |
+| limited | AP | 5 | 0 | 0 | 0 |
+| local | A1 | 0 | 0 | 0 | 0 |
+| local | AP | 0 | 0 | 0 | 0 |
+| long | A1 | 8 | 0 | 5 | 0 |
+| long | AP | 7 | 0 | 7 | 0 |
+
+长窗复演 1,200 秒前的实际命令，随后继续双路到车至 1,500 秒。下列各列为每臂 10 个种子的匝道过线合计，单位为辆。主窗随访与长窗有重叠。局部感知下两组主窗过线均为 0。限流组原始计数漏掉汇入后风险，详见 S 节。
+
+| 长窗臂 | [120,720) | [720,1020) | [120,1200) | [1200,1500) |
+|---|---|---|---|---|
+| A1 | 8 | 3 | 13 | 2 |
+| AP | 7 | 4 | 14 | 2 |
+
+[逐车记录](vehicle_funnel.csv) · [队列守恒](queue_balance.csv) · [接力](relay_trace.csv) · [配对区间](paired_summary.csv) · [运行时](runtime.csv)
+
+## D2 与 F　等服务和最终确认
+
+60 个任务中 20 个用于开发，40 个独立留出。留出中至少两条提名 0 个，两条安全执行 0 个，双路径共同履约 0 个。H0/H1 各自达到目标 1/40、1/40，在线首选共同履约 1 个，其中不同首选且可比较主路延误 0 个。唯一共同履约为 104043，60 秒时 R0002 为队首，R0003 等待。两种规则均选择同一条路径，等服务延误差不可估。其余 39 个留出任务中 38 个没有候选，1 个未捕获目标状态。
+
+独立恢复未通过，连续消融的 120 个任务及同权限 P3 的 30 对正式任务均未启动。预留种子 107001–107030 未进入仿真。正式判据要求总流率差单侧下界大于 0、主路通过数差单侧下界至少为 0、同批主路延误差单侧上界至多为 0，并满足安全要求。三项均无同权限 P3 配对估计，联合验收未验证。
+
+[微观服务明细](service_pairs.csv) · [逐种子指标](seed_metrics.csv)
+
+## 复跑入口
+
+    .\run.ps1 tools/round10.py --stage all --config configs/round10.yaml --workers 2 --resume
+    .\run.ps1 tools/round10.py --stage verify --config configs/round10.yaml --resume
+    .\run.ps1 tools/round10.py --stage report --config configs/round10.yaml --resume

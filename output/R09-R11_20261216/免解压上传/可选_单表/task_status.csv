@@ -1,0 +1,19 @@
+stage,unit,planned,completed,failed,skipped,pending,reason,formal
+audit,历史分片,13,13,0,0,0,,False
+smoke,冒烟批次,1,1,0,0,0,,False
+data,训练、验证和两套留出,4,4,0,0,0,,False
+a,驾驶员响应,6000,6000,0,0,0,,False
+b,同批预测事件,6000,6000,0,0,0,,False
+safety,短匝道及控制场景,36,36,0,0,0,,False
+capacity,开发及需求扫描,98,98,0,0,0,,False
+windows,动态回放种子,10,10,0,0,0,,False
+regression,多车分片复核,98,98,0,0,0,,False
+event,隔离事件臂,1620,1620,0,0,0,,False
+admission,独立准入,80,80,0,0,0,,True
+pressure,压力组,60,60,0,0,0,,False
+micro,等服务任务,60,60,0,0,0,,False
+continuous,连续消融,120,0,0,120,0,独立恢复未通过,True
+confirm,P3 配对臂,60,0,0,60,0,独立恢复未通过,True
+physical,复演正式与压力分片,140,140,0,0,0,,False
+budget,非批量条件预测调用,18000,18000,0,0,0,,False
+background,关闭匝道对照,50,50,0,0,0,,False

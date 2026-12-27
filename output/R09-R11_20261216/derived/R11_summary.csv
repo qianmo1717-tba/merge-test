@@ -1,0 +1,13 @@
+﻿scene,arm,n,window_booking,new_entry,chain5,chain,ramp,main,pending720,unsafe
+low_high,FULL_AP,10,416,353,64,64,148,1518,346,0
+low_high,TRACK_A1,10,416,83,66,66,147,1518,343,0
+low_high,TRACK_AF,10,416,361,65,65,148,1519,345,0
+low_high,TRACK_AP,10,416,353,64,64,148,1518,346,0
+low_high,W10_A1,10,416,36,25,25,108,1516,391,0
+low_high,W10_AP,10,416,241,16,16,101,1517,399,0
+near_high,FULL_AP,10,660,132,0,0,7,2445,779,0
+near_high,TRACK_A1,10,660,0,0,0,7,2445,779,0
+near_high,TRACK_AF,10,660,131,0,0,7,2445,779,0
+near_high,TRACK_AP,10,660,132,0,0,7,2445,779,0
+near_high,W10_A1,10,660,0,0,0,5,2446,783,0
+near_high,W10_AP,10,660,67,0,0,3,2446,785,0

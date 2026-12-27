@@ -1,0 +1,25 @@
+extends: ../runs/round3-t4-old/frozen_config.yaml
+round4_profile: true
+ramp_admission_limit: 1
+round4_proxy: legacy
+cvae_run: round4-e1-verified
+reuse_nonprimary_round2: false
+frozen_ablation_seeds: []
+graph_horizon: 10.0
+graph_stride: 1.2
+graph_width: 6
+graph_candidates: 8
+graph_scored: 3
+graph_retry_s: 1.2
+graph_stopped_retry_s: 3.0
+graph_budget_ms: 170
+enforce_deadline: true
+deadline_ms: 200
+workers: 4
+name: round4-e2
+strategies: [p3, p1, w1, w2, m1, m2_g_o, m2_g_f, m2_g_n, m2_c_o, m2_c_f, m2_c_n, m2_det]
+e2_arms: [p3, p1, w1, w2, m1, m2_g_o, m2_g_f, m2_g_n, m2_c_o, m2_c_f, m2_c_n, m2_det]
+seeds: [81001, 81002, 81003, 81004, 81005, 81006, 81007, 81008, 81009, 81010]
+event_seeds: [83001, 83002, 83003, 83004, 83005, 83006, 83007, 83008, 83009, 83010, 83011, 83012, 83013, 83014, 83015, 83016, 83017, 83018, 83019, 83020, 83021, 83022, 83023, 83024, 83025, 83026, 83027, 83028, 83029, 83030]
+scenarios:
+  - {name: near_high, main_rate: 1450, ramp_rate: 400, svo: high}

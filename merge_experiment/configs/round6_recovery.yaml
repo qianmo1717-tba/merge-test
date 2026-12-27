@@ -1,0 +1,8 @@
+extends: ../runs/round5-recovery/frozen_config.yaml
+name: round6-recovery
+round5_recovery: false
+round6_recovery: true
+round6_direct_budget_ms: 15
+strategies: [b00, b01, b10, b11]
+e2_arms: [b00, b01, b10, b11]
+seeds: [87101, 87102, 87103, 87104, 87105, 87106, 87107, 87108, 87109, 87110]

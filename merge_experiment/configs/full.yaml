@@ -1,0 +1,33 @@
+name: full
+dt_sim: 0.1
+dt_control: 0.2
+angle_step: 0.1
+samples_per_response: 64
+wait_recheck_s: 0.6
+warmup: 120
+count_time: 600
+followup: 300
+event_duration: 38
+train: 6000
+validation: 1500
+test: 3000
+max_components: 4
+data_seed: 410301
+bootstrap_seed: 9142
+bootstrap_draws: 10000
+e2_per_case: 30
+e2_seed: 21001
+seeds: [
+  20001, 20002, 20003, 20004, 20005, 20006, 20007, 20008, 20009, 20010,
+  20011, 20012, 20013, 20014, 20015, 20016, 20017, 20018, 20019, 20020,
+  20021, 20022, 20023, 20024, 20025, 20026, 20027, 20028, 20029, 20030
+]
+workers: 6
+scenarios:
+  - {name: low_low, main_rate: 900, ramp_rate: 250, svo: low}
+  - {name: low_high, main_rate: 900, ramp_rate: 250, svo: high}
+  - {name: near_low, main_rate: 1450, ramp_rate: 400, svo: low}
+  - {name: near_high, main_rate: 1450, ramp_rate: 400, svo: high}
+  - {name: supply_low, main_rate: 1450, ramp_rate: 400, svo: low, supply: 1200}
+  - {name: supply_high, main_rate: 1450, ramp_rate: 400, svo: high, supply: 1200}
+primary: near_high

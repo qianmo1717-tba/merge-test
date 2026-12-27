@@ -1,0 +1,6 @@
+extends: ../runs/round3-t4-old/frozen_config.yaml
+name: round4-e1
+cvae_seeds: [91421, 91422, 91423]
+cvae_epochs: 100
+reuse_nonprimary_round2: false
+frozen_ablation_seeds: []

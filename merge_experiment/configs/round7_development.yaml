@@ -1,0 +1,12 @@
+extends: ../runs/round6-recovery/frozen_config.yaml
+name: round7-development
+round7_recovery: true
+round7_continued_arrivals: true
+round7_wait_reserve_m: 25
+round7_early_graph_ms: 18
+strategies: [c00, c10, c01, c11]
+e2_arms: [c00, c10, c01, c11]
+seeds: [89001, 89002, 89003, 89004, 89005, 89006, 89007, 89008, 89009, 89010]
+event_seeds: [89001, 89002, 89003]
+round5_recovery_events: [short_ramp]
+workers: 4

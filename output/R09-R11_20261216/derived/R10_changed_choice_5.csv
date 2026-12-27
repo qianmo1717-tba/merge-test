@@ -1,0 +1,6 @@
+﻿seed,scenario,contrast,changed_pool,changed_choice,changed_order,max_jerk_difference,first_command_tick,changed_command,changed_launch,completion_delta,crossing_delta,restricted_delta,braking_delta
+102044,branch_sensitive,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102054,branch_sensitive,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102057,branch_sensitive,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102132,restart,C4-C5,False,True,False,0.0,,False,False,0,0,0,0
+102144,restart,C4-C5,False,True,False,0.0,,False,False,0,0,0,0

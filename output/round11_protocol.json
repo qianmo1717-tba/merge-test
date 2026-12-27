@@ -1,0 +1,34 @@
+{
+  "protocol": "round11-v1",
+  "base": "configs/round10.yaml",
+  "review": "runs/round11-review",
+  "schedule": ["audit","smoke","replay","models","safety","develop","event","micro","freeze","recovery","stress","continuous","confirm","verify","report"],
+  "seed_ranges_inclusive": {
+    "smoke":[110001,110003],
+    "development":[110101,110110],
+    "models":[111001,111099],
+    "event":[112001,112180],
+    "recovery":[113001,113010],
+    "micro":[114001,114060],
+    "continuous":[115001,115010],
+    "stress":[116001,116010],
+    "confirm":[117001,117030]
+  },
+  "main_scenarios":{"near_high":[1450,400],"low_high":[900,250]},
+  "clock":{"physical_s":0.1,"control_s":0.2,"deadline_ms":200,"window_s":[120,720],"end_s":1020,"long_window_s":[120,1200],"long_end_s":1500},
+  "road_m":{"ramp_begin":300,"ramp_end":550,"counter":800,"exit":900},
+  "design":{
+    "develop":{"arms":["W10_A1","W10_AP","TRACK_A1","TRACK_AP","TRACK_AF","FULL_AP"],"tasks":120},
+    "event":{"arms":["BASE","OPEN","BRANCH","FROZEN","POST","CVAE","LEGACY_COST"],"tasks":1260},
+    "micro":{"development_states":20,"holdout_states":40,"limits_s":[18,25,65,90]},
+    "recovery":{"arms":["W10_A1","W10_AP","TRACK_A1","TRACK_AP","TRACK_AF","FULL_AP"],"tasks":120},
+    "stress":{"arms":["W10_A1","FULL_AP"],"conditions":["long","local","limited"],"supply_limited_vph":1200,"tasks":60},
+    "continuous":{"arms":["FULL","FROZEN","POST","CVAE","OPEN","LEGACY_COST"],"tasks":120},
+    "confirm":{"arms":["FULL_AP","P3_AP"],"tasks":60}
+  },
+  "primary":{"policy":"FULL_AP","predictor":"GMM","recovery_ref":"W10_A1","confirm_ref":"P3_AP","pairing_unit":"seed","direction":"candidate_minus_reference"},
+  "model":{"train_events":6000,"validation_events":1500,"holdout_drivers_per_generator":600,"events_per_driver":5,"initializations":[111011,111012,111013],"angles_deg":[0,45],"grid_steps_deg":[1,0.5,0.1],"evidence_edges":[0.5,2],"observation_seconds":1,"offline_samples_per_action":64},
+  "tracking":{"preview_s":10,"grid_s":0.2,"lateral_s":3,"stagnation_s":3,"snapshot_stride_s":5,"snapshot_limit_per_seed":12},
+  "recovery":{"success_seeds_min":5,"relay_seeds_min":2,"verified_natural_k_chains_min":1,"head_pairs_required":10,"restricted_head_s":300},
+  "stats":{"bootstrap_seed":9142,"draws":10000,"alpha":0.05,"one_sided_family":3,"confirm_pairs":30}
+}

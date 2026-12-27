@@ -1,0 +1,26 @@
+name: smoke
+dt_sim: 0.1
+dt_control: 0.2
+angle_step: 0.1
+samples_per_response: 12
+wait_recheck_s: 0.6
+warmup: 8
+count_time: 55
+followup: 40
+event_duration: 38
+train: 220
+validation: 100
+test: 120
+max_components: 2
+data_seed: 410101
+bootstrap_seed: 9142
+bootstrap_draws: 1000
+e2_per_case: 1
+e2_seed: 11010
+seeds: [10001]
+workers: 2
+audit_candidates: true
+trace_continuous: true
+scenarios:
+  - {name: low_high, main_rate: 900, ramp_rate: 400, svo: high}
+primary: low_high

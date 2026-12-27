@@ -1,0 +1,22 @@
+extends: ../runs/round2-e3-formal/frozen_config.yaml
+name: round3-smoke
+upstream_gap_search: true
+ramp_admission_limit: 2
+branch_posterior_mode: branch
+delay_proxy_mode: legacy
+upstream_preview_s: 10.0
+upstream_spacing_s: 0.5
+upstream_reserve_m: 45.0
+upstream_hold_s: 1.2
+strategies: [p0, p1, p2, p3, p0_a2, p1_a2, p1_frozen]
+seeds: [60000]
+warmup: 15
+count_time: 100
+followup: 45
+test: 120
+e2_per_case: 1
+samples_per_response: 16
+trace_continuous: true
+workers: 3
+scenarios:
+  - {name: near_high, main_rate: 1450, ramp_rate: 400, svo: high}

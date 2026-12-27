@@ -1,0 +1,13 @@
+extends: ../runs/round2-e3-formal/frozen_config.yaml
+name: round3-main
+upstream_gap_search: true
+ramp_admission_limit: 1
+branch_posterior_mode: branch
+delay_proxy_mode: legacy
+upstream_preview_s: 10.0
+upstream_spacing_s: 0.5
+upstream_reserve_m: 45.0
+upstream_hold_s: 1.2
+strategies: [p0, p1, p2, p3]
+frozen_ablation_seeds: [20003, 20008, 20013, 20019, 20024, 20029]
+reuse_nonprimary_round2: true

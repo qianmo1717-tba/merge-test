@@ -1,0 +1,31 @@
+extends: ../runs/round3-t4-old/frozen_config.yaml
+round4_profile: true
+ramp_admission_limit: 1
+round4_proxy: legacy
+cvae_run: round4-e1-verified
+reuse_nonprimary_round2: false
+frozen_ablation_seeds: []
+graph_horizon: 10.0
+graph_stride: 1.2
+graph_width: 6
+graph_candidates: 8
+graph_scored: 3
+graph_retry_s: 1.2
+graph_stopped_retry_s: 3.0
+graph_budget_ms: 170
+enforce_deadline: true
+deadline_ms: 200
+workers: 6
+name: round4-smoke
+workers: 4
+warmup: 10
+count_time: 40
+followup: 20
+strategies: [p3, p1, w1, w2, m1, m2_g_o, m2_c_o]
+e2_arms: [p3, p1, w1, w2, m1, m2_g_o, m2_c_o]
+seeds: [81001, 81002]
+event_seeds: [83101]
+e2_per_case: 1
+e2_events: [short_ramp, natural_gap, branch_sensitive, switch_gap, restart, deadline, outlet_blocked]
+scenarios:
+  - {name: near_high, main_rate: 1450, ramp_rate: 400, svo: high}

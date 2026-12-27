@@ -1,0 +1,8 @@
+extends: ../runs/round4-e2-formal/frozen_config.yaml
+name: round5-stop
+round5_stop: true
+graph_inner_budget_ms: 45
+workers: 4
+round5_stop_seeds: [21301, 21302, 21303, 21304, 21305, 21306, 21307, 21308, 21309, 21310, 21311, 21312, 21313, 21314, 21315, 21316, 21317, 21318, 21319, 21320, 21321, 21322, 21323, 21324, 21325, 21326, 21327, 21328, 21329, 21330]
+strategies: [l0, l1, l2]
+e2_arms: [l0, l1, l2, l0_uncapped, l1_uncapped, l2_uncapped]

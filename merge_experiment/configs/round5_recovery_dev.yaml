@@ -1,0 +1,17 @@
+extends: ../runs/round4-e2-formal/frozen_config.yaml
+round5_recovery: true
+round5_stop_gate: round5-stop
+graph_inner_budget_ms: 45
+recovery_graph_stride: 0.6
+workers: 4
+frozen_ablation_seeds: []
+scenarios:
+  - {name: near_high, main_rate: 1450, ramp_rate: 400, svo: high}
+  - {name: low_high, main_rate: 900, ramp_rate: 250, svo: high}
+round5_recovery_events: [natural_gap, no_yield, restart, switch_gap, short_ramp, outlet_blocked]
+strategies: [d00, d10, d01, d11]
+name: round5-recovery-dev
+seeds: [85001, 85002, 85003, 85004, 85005, 85006, 85007, 85008, 85009, 85010]
+e2_arms: [d00, d10, d01, d11, d11f]
+event_seeds: [85001, 85002, 85003]
+recovery_short_seeds: [21301, 21302, 21303, 21304, 21305, 21306, 21307, 21308, 21309, 21310, 21311, 21312, 21313, 21314, 21315, 21316, 21317, 21318, 21319, 21320, 21321, 21322, 21323, 21324, 21325, 21326, 21327, 21328, 21329, 21330]

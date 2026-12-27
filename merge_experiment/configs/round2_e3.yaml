@@ -1,0 +1,7 @@
+extends: ../runs/full-20261210T060450381152Z/frozen_config.yaml
+name: round2-e3
+baseline_run: full-20261210T060450381152Z
+safety_guard: true
+branch_reforecast: true
+branch_holdout: false
+proxy_policy: audited_proxy_offline

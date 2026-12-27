@@ -1,0 +1,249 @@
+protocol: round12-v3.0
+source_doc: "C:\\Users\\tba\\Desktop\\\u79D1\u7814\\\u6BD5\u8BBE\\\u6587\u732E\\2026.12.04\\\
+  \u6280\u672F\u65B9\u6848\u7B2C\u4E09\u7248.docx"
+source_sha256: c4a1a9f2f877dae7d3490ea656a8b1447e0898401f2c493616e565dfb1afe47e
+baseline: runs/round11-develop/a10794259adac1
+metrics_sha256: 11981abcf3fe8a5117b339448e69c4f4590b5a49a9a2aa54b61bbb993f18d2a0
+base_config: configs/round11.yaml
+review: runs/round12-review
+schedule:
+- audit
+- replay
+- data
+- models
+- smoke
+- safety
+- develop
+- opportunity
+- event
+- micro
+- freeze
+- recovery
+- stress
+- continuous
+- confirm
+- verify
+- report
+road_m:
+- 300
+- 550
+- 800
+- 900
+demand_vph:
+  near_high:
+  - 1450
+  - 400
+  low_high:
+  - 900
+  - 250
+timing:
+  dt_s: 0.1
+  control_s: 0.2
+  deadline_ms: 200
+  preview_s: 10
+  nomination_s: 0.5
+  alignment_s: 0.2
+  lc_initial_s: 3
+  obs_s: 1
+  window_s:
+  - 120
+  - 720
+  end_s: 1020
+  long_window_s:
+  - 120
+  - 1200
+  long_end_s: 1500
+ranges:
+  smoke:
+  - 120001
+  - 120003
+  development:
+  - 120101
+  - 120110
+  models:
+  - 121001
+  - 121099
+  event:
+  - 122001
+  - 122180
+  recovery:
+  - 123001
+  - 123010
+  micro:
+  - 124001
+  - 124060
+  continuous:
+  - 125001
+  - 125010
+  stress:
+  - 126001
+  - 126010
+  confirm:
+  - 127001
+  - 127030
+  opportunity_dev:
+  - 128001
+  - 128010
+  opportunity_test:
+  - 128101
+  - 128120
+data:
+  train: 6000
+  validation: 1500
+  drivers_per_holdout: 600
+  events_per_driver: 5
+  initializations: &id003
+  - 121011
+  - 121012
+  - 121013
+  grid_deg:
+  - 0
+  - 45
+  steps_deg: &id004
+  - 1
+  - 0.5
+  offline_samples_per_action: 64
+  evidence_edges:
+  - 0.5
+  - 2
+search:
+  match_mps:
+  - 1
+  - 0.5
+  - 2
+  strata_quantiles:
+  - 0.3333333333333333
+  - 0.6666666666666666
+  identity_atol: 1.0e-10
+  snapshots:
+  - entry
+  - first_decel
+  - first_stop
+  - lost_window
+  - pre_launch
+design:
+  develop:
+    arms: &id001
+    - W10_A1
+    - W10_AP
+    - TRACK_A1
+    - TRACK_AF
+    - TRACK_AP
+    - FULL_AP
+    - TRACK_A2
+    cells:
+    - near_high
+    - low_high
+    tasks: 140
+  event:
+    arms: &id002
+    - BASE
+    - BRANCH
+    - FROZEN
+    - POST
+    - OPEN
+    - CVAE
+    - FROZEN_CVAE
+    - LEGACY_COST
+    cells:
+    - natural
+    - yield_sensitive
+    - switch
+    - braking
+    - restart
+    - short
+    tasks: 1440
+  recovery:
+    arms:
+    - W10_A1
+    - W10_AP
+    - TRACK_A1
+    - TRACK_AF
+    - TRACK_AP
+    - FULL_AP
+    cells:
+    - near_high
+    - low_high
+    tasks: 120
+  stress:
+    arms:
+    - W10_A1
+    - FULL_AP
+    - background
+    cells:
+    - long
+    - local
+    - limited
+    tasks: 90
+  continuous:
+    arms:
+    - FULL
+    - FROZEN
+    - POST
+    - OPEN
+    - CVAE
+    - FROZEN_CVAE
+    - LEGACY_COST
+    cells:
+    - near_high
+    - low_high
+    tasks: 140
+  confirm:
+    arms:
+    - FULL_AP
+    - P3_AP
+    - W10_A1
+    - P3_A1
+    cells:
+    - near_high
+    tasks: 120
+primary:
+  predictor: GMM
+  recovery:
+  - FULL_AP
+  - W10_A1
+  confirm:
+  - FULL_AP
+  - P3_AP
+  effect: candidate_minus_reference
+  chain: chain5
+  head_s: 300
+  min_chain_seeds: 5
+  head_pairs: 10
+  min_relay_seeds: 2
+  min_verified_KK: 1
+service:
+  limits_s:
+  - 18
+  - 25
+  - 65
+  - 90
+  dev: 20
+  test: 40
+stats:
+  alpha: 0.05
+  family: 3
+  paired_draws: 10000
+  seed: 9142
+name: round12
+arms: *id001
+event_arms: *id002
+initializations: *id003
+angle_steps: *id004
+event_classes:
+- natural_gap
+- branch_sensitive
+- switch_gap
+- gap_loss
+- restart
+- short_ramp
+weights:
+  disturbance: 1.0
+  waiting: 1.0
+  comfort: 0.02
+online_samples: 8
+branch_budget: 2
+response_tail: nominal IDM plus constant residual displacement and speed carried beyond
+  4 s
+stopping_speed: 0.25
+first_decel: -0.05

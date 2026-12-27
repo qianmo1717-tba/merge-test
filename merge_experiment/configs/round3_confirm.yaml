@@ -1,0 +1,16 @@
+extends: ../runs/round2-e3-formal/frozen_config.yaml
+name: round3-confirm
+upstream_gap_search: true
+ramp_admission_limit: 1
+branch_posterior_mode: branch
+delay_proxy_mode: legacy
+upstream_preview_s: 10.0
+upstream_spacing_s: 0.5
+upstream_reserve_m: 45.0
+upstream_hold_s: 1.2
+strategies: [p0, p1, p2, p3]
+seeds: [70001, 70002, 70003, 70004, 70005, 70006, 70007, 70008, 70009, 70010,
+        70011, 70012, 70013, 70014, 70015, 70016, 70017, 70018, 70019, 70020,
+        70021, 70022, 70023, 70024, 70025, 70026, 70027, 70028, 70029, 70030]
+scenarios:
+  - {name: near_high, main_rate: 1450, ramp_rate: 400, svo: high}

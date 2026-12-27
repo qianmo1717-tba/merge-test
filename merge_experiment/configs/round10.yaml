@@ -1,0 +1,35 @@
+extends: ../runs/round8-recovery/frozen_config.yaml
+name: round10
+ranges:
+  smoke: [100001, 100003]
+  development: [100101, 100110]
+  models: [101001, 101099]
+  event: [102001, 102180]
+  admission: [103001, 103010]
+  micro: [104001, 104060]
+  continuous: [105001, 105010]
+  pressure: [106001, 106010]
+  confirm: [107001, 107030]
+arms: [A1, A2, AF, AP]
+event_classes: [natural, yield_sensitive, switch, braking, restart, short]
+event_arms: [C0, C1, C2, C3, C4, C5, C6, C7, C8]
+observation: full_current
+bootstrap_seed: 9142
+bootstrap_draws: 10000
+initializations: [101011, 101012, 101013]
+episodes_per_holdout: 3000
+angle_steps: [1, 0.5, 0.1]
+observations_per_driver: 5
+samples_per_response: 64
+observation_seconds: 1
+nomination_seconds: 0.5
+preview_seconds: 10
+evidence_edges: [0.5, 2]
+velocity_tolerances: [1, 0.5, 2]
+service_limits: [18, 25, 65, 90]
+primary_admission: AP
+primary_head: restricted_W10
+admission_rule: fixed AP vs A1, same restricted real-pair head, AF vs A2 and AP vs AF secondary
+preference_primary: online minus frozen driver Brier
+prediction_primary: CVAE minus GMM independent one-second NLL
+joint_quantiles: [0.016666666666666666, 0.9833333333333333]
